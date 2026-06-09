@@ -3,7 +3,9 @@
 **Projeto 3 – Dashboards Criativos e Integração de APIs com p5.js**  
 Edições Multimédia Interativas · ISTEC Porto · 2025–26
 
-🔗 **[Ver online →](https://jpeterc33.github.io/MyDashboards/)**
+🔗 **[Ver online →]([https://jpeterc33.github.io/MyDashboards/](https://jpeterc33.github.io/EMI_Projeto3_MyDashboards/))**
+
+
 
 ---
 
