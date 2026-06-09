@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Europe Dashboard — Meteorologia & Moedas</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.3/p5.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #080c14;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    canvas { display: block; }
+    .back-btn {
+      position: fixed; top: 1rem; left: 1rem; z-index: 100;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.7);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem; letter-spacing: 0.1em;
+      padding: 0.5rem 1rem; cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  </style>
+</head>
+<body>
+<a class="back-btn" href="../index.html">← VOLTAR</a>
+<script>
+// ── CONFIG ──────────────────────────────────────────────
+const CITIES     = ["Lisboa","Madrid","Paris","Berlim","Roma"];
+const LATS       = [38.72, 40.41, 48.85, 52.52, 41.89];
+const LONS       = [-9.13, -3.70,  2.35, 13.41, 12.51];
+const FLAGS      = ["🇵🇹","🇪🇸","🇫🇷","🇩🇪","🇮🇹"];
+
+// WMO weather code → description + emoji
+function wmoLabel(code) {
+  if (code === 0) return ["Sol","☀️"];
+  if (code <= 2)  return ["Parcial","⛅"];
+  if (code <= 3)  return ["Nublado","☁️"];
+  if (code <= 49) return ["Névoa","🌫️"];
+  if (code <= 59) return ["Garoa","🌦️"];
+  if (code <= 69) return ["Chuva","🌧️"];
+  if (code <= 79) return ["Neve","❄️"];
+  if (code <= 82) return ["Aguaceiros","🌦️"];
+  if (code <= 99) return ["Trovoada","⛈️"];
+  return ["—","🌡️"];
+}
+
+// ── STATE ────────────────────────────────────────────────
+let weatherData = null;
+let exchangeData = null;
+let loaded = false;
+let tickerX = 0;
+let currencyStr = "";
+let particles = [];
+let frameCounter = 0;
+
+// ── FETCH ────────────────────────────────────────────────
+async function fetchAll() {
+  try {
+    const wUrl = `https://api.open-meteo.com/v1/forecast?` +
+      `latitude=${LATS.join(",")}&longitude=${LONS.join(",")}&` +
+      `current_weather=true&hourly=temperature_2m,precipitation_probability&` +
+      `timezone=auto&forecast_days=1`;
+    const cUrl = `https://open.er-api.com/v6/latest/EUR`;
+
+    const [wRes, cRes] = await Promise.all([fetch(wUrl), fetch(cUrl)]);
+    weatherData = await wRes.json();
+    exchangeData = await cRes.json();
+
+    // build ticker string
+    const r = exchangeData.rates;
+    currencyStr = `  EUR → USD ${r.USD.toFixed(3)}  ·  EUR → GBP ${r.GBP.toFixed(3)}  ·  EUR → CHF ${r.CHF.toFixed(3)}  ·  EUR → JPY ${r.JPY.toFixed(1)}  ·  EUR → BRL ${r.BRL.toFixed(3)}  ·  EUR → CAD ${r.CAD.toFixed(3)}  ·  EUR → CNY ${r.CNY.toFixed(3)}  ·  EUR → AUD ${r.AUD.toFixed(3)}     `;
+
+    loaded = true;
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+// ── P5 ───────────────────────────────────────────────────
+new p5(function(p) {
+
+  p.setup = function() {
+    let cnv = p.createCanvas(860, 560);
+    cnv.parent(document.body);
+    p.textFont('Space Grotesk');
+    fetchAll();
+    tickerX = p.width;
+    // spawn ambient particles
+    for (let i = 0; i < 60; i++) {
+      particles.push({
+        x: p.random(p.width), y: p.random(p.height),
+        vx: p.random(-0.3, 0.3), vy: p.random(-0.4, -0.1),
+        size: p.random(1, 3), alpha: p.random(30, 100)
+      });
+    }
+  };
+
+  p.draw = function() {
+    drawBG(p);
+    updateParticles(p);
+
+    if (!loaded) { drawLoading(p); return; }
+
+    frameCounter++;
+    drawHeader(p);
+    drawCards(p);
+    drawTempChart(p);
+    drawTicker(p);
+  };
+
+  // ── BACKGROUND ──────────────────────────────────────────
+  function drawBG(p) {
+    p.noFill();
+    for (let i = 0; i <= p.height; i++) {
+      let c = p.lerpColor(p.color(8,12,20), p.color(18,26,48), i/p.height);
+      p.stroke(c); p.line(0,i,p.width,i);
+    }
+    // subtle grid
+    p.stroke(255,255,255,8); p.strokeWeight(1);
+    for (let x = 0; x < p.width; x += 60)  p.line(x,0,x,p.height);
+    for (let y = 0; y < p.height; y += 60) p.line(0,y,p.width,y);
+  }
+
+  // ── PARTICLES ───────────────────────────────────────────
+  function updateParticles(p) {
+    for (let pt of particles) {
+      pt.x += pt.vx; pt.y += pt.vy;
+      if (pt.y < 0) { pt.y = p.height; pt.x = p.random(p.width); }
+      p.noStroke(); p.fill(180,220,255,pt.alpha);
+      p.ellipse(pt.x, pt.y, pt.size);
+    }
+  }
+
+  // ── LOADING ─────────────────────────────────────────────
+  function drawLoading(p) {
+    p.fill(255,255,255,180); p.noStroke();
+    p.textAlign(p.CENTER); p.textSize(16);
+    p.text("A SINCRONIZAR DADOS...", p.width/2, p.height/2 - 10);
+    // spinning arc
+    let angle = (frameCounter * 0.05);
+    p.noFill(); p.stroke(100,180,255,180); p.strokeWeight(3);
+    p.arc(p.width/2, p.height/2+30, 30, 30, angle, angle + p.TWO_PI*0.7);
+    frameCounter++;
+  }
+
+  // ── HEADER ──────────────────────────────────────────────
+  function drawHeader(p) {
+    p.noStroke();
+    // title
+    p.fill(255); p.textAlign(p.LEFT); p.textSize(22);
+    p.textStyle(p.BOLD);
+    p.text("EUROPE", 40, 48);
+    p.fill(100,180,255); p.textSize(22);
+    p.text(" DASHBOARD", 40 + p.textWidth("EUROPE"), 48);
+
+    p.textStyle(p.NORMAL);
+    p.fill(255,255,255,80); p.textSize(11);
+    p.text("METEOROLOGIA · CÂMBIOS · TEMPO REAL", 40, 66);
+
+    // clock
+    let h = p.nf(p.hour(),2), m = p.nf(p.minute(),2), s = p.nf(p.second(),2);
+    p.fill(255); p.textAlign(p.RIGHT); p.textSize(28);
+    p.textStyle(p.BOLD); p.textFont('Space Mono');
+    p.text(`${h}:${m}:${s}`, p.width-40, 50);
+    p.textFont('Space Grotesk');
+    p.textStyle(p.NORMAL); p.fill(255,255,255,80); p.textSize(11);
+    p.textAlign(p.RIGHT);
+    p.text(`${p.day()}/${p.month()}/${p.year()}`, p.width-40, 68);
+
+    // divider
+    p.stroke(255,255,255,20); p.strokeWeight(1);
+    p.line(40, 82, p.width-40, 82);
+  }
+
+  // ── CARDS ───────────────────────────────────────────────
+  function drawCards(p) {
+    const CW = 142, CH = 230, GAP = 12;
+    const total = CW*5 + GAP*4;
+    const sx = (p.width - total) / 2;
+
+    for (let i = 0; i < CITIES.length; i++) {
+      const wx = weatherData[i] || weatherData; // multi-location returns array
+      // Open-Meteo returns a single object when multiple locations — access by index
+      const cw = Array.isArray(weatherData) ? weatherData[i].current_weather : weatherData.current_weather;
+      const temp  = cw.temperature;
+      const wind  = cw.windspeed;
+      const wcode = cw.weathercode ?? cw.weather_code ?? 0;
+      const [desc, emoji] = wmoLabel(wcode);
+      drawCard(p, sx + i*(CW+GAP), 100, CW, CH, CITIES[i], FLAGS[i], temp, wind, desc, emoji);
+    }
+  }
+
+  function drawCard(p, x, y, w, h, city, flag, temp, wind, desc, emoji) {
+    p.push(); p.translate(x, y);
+
+    // shadow
+    p.noStroke(); p.fill(0,60);
+    p.rect(6, 6, w, h, 18);
+
+    // glass card
+    p.fill(255,255,255,14);
+    p.stroke(255,255,255,28); p.strokeWeight(1);
+    p.rect(0, 0, w, h, 18);
+
+    // top accent bar — color by temp
+    let tc = tempColor(p, temp);
+    p.noStroke(); p.fill(tc);
+    p.rect(0, 0, w, 4, 18, 18, 0, 0);
+
+    // city + flag
+    p.fill(255); p.noStroke();
+    p.textAlign(p.CENTER); p.textSize(11);
+    p.textStyle(p.BOLD);
+    p.text(city.toUpperCase(), w/2, 28);
+    p.textSize(9); p.textStyle(p.NORMAL);
+    p.fill(255,255,255,140);
+    p.text(flag, w/2, 42);
+
+    // weather emoji
+    p.textSize(32); p.text(emoji, w/2, 85);
+
+    // temperature — big
+    p.fill(tc); p.textSize(46); p.textStyle(p.BOLD);
+    p.textFont('Space Mono');
+    p.text(Math.round(temp)+"°", w/2, 138);
+    p.textFont('Space Grotesk');
+
+    // description
+    p.fill(255,255,255,160); p.textSize(10); p.textStyle(p.NORMAL);
+    p.text(desc.toUpperCase(), w/2, 158);
+
+    // wind
+    p.fill(255,255,255,100); p.textSize(9);
+    p.text("VENTO", w/2, 178);
+    p.fill(255,255,255,200); p.textSize(13); p.textStyle(p.BOLD);
+    p.text(wind+" km/h", w/2, 193);
+
+    // bottom bar
+    p.noStroke(); p.fill(tc); p.rect(w*0.3, h-16, w*0.4, 3, 2);
+
+    p.pop();
+  }
+
+  function tempColor(p, t) {
+    if (t < 10) return p.color(80,160,255);
+    if (t < 20) return p.color(46,213,115);
+    if (t < 28) return p.color(255,200,50);
+    return p.color(255,80,60);
+  }
+
+  // ── TEMP MINI CHART ─────────────────────────────────────
+  function drawTempChart(p) {
+    const cx = 40, cy = 350, cw = p.width-80, ch = 100;
+
+    // background panel
+    p.noStroke(); p.fill(255,255,255,6);
+    p.rect(cx, cy, cw, ch, 10);
+    p.stroke(255,255,255,15); p.strokeWeight(1);
+    p.rect(cx, cy, cw, ch, 10);
+
+    p.fill(255,255,255,60); p.noStroke();
+    p.textAlign(p.LEFT); p.textSize(9); p.textStyle(p.BOLD);
+    p.text("COMPARAÇÃO DE TEMPERATURAS", cx+12, cy+16);
+
+    const temps = CITIES.map((_, i) => {
+      const cw2 = Array.isArray(weatherData) ? weatherData[i].current_weather : weatherData.current_weather;
+      return cw2.temperature;
+    });
+    const minT = Math.min(...temps) - 3;
+    const maxT = Math.max(...temps) + 3;
+    const barW = 50, barGap = (cw - CITIES.length*barW) / (CITIES.length+1);
+
+    for (let i = 0; i < CITIES.length; i++) {
+      const t = temps[i];
+      const bx = cx + barGap*(i+1) + barW*i;
+      const bh = p.map(t, minT, maxT, 8, ch-40);
+      const by = cy + ch - 20 - bh;
+      const tc = tempColor(p, t);
+
+      // bar
+      p.noStroke(); p.fill(tc[0]||255, tc[1]||255, tc[2]||255, 80);
+      p.rect(bx, by, barW, bh, 4, 4, 0, 0);
+      p.fill(tc); p.rect(bx, by, barW, 3, 4);
+
+      // city label
+      p.fill(255,255,255,120); p.textSize(9); p.textAlign(p.CENTER);
+      p.text(CITIES[i].substring(0,3).toUpperCase(), bx+barW/2, cy+ch-6);
+
+      // temp label
+      p.fill(255); p.textSize(10); p.textStyle(p.BOLD);
+      p.text(Math.round(t)+"°", bx+barW/2, by-5);
+      p.textStyle(p.NORMAL);
+    }
+  }
+
+  // ── TICKER ──────────────────────────────────────────────
+  function drawTicker(p) {
+    const ty = p.height - 44;
+
+    // bg strip
+    p.noStroke(); p.fill(0,0,0,120);
+    p.rect(0, ty, p.width, 44);
+    p.stroke(255,255,255,15); p.strokeWeight(1);
+    p.line(0, ty, p.width, ty);
+
+    // label badge
+    p.noStroke(); p.fill(100,180,255,200);
+    p.rect(0, ty, 58, 44);
+    p.fill(8,12,20); p.textAlign(p.CENTER); p.textSize(8);
+    p.textStyle(p.BOLD); p.textFont('Space Mono');
+    p.text("EUR\nCAMBIO", 29, ty+16);
+    p.textFont('Space Grotesk');
+
+    // scrolling text
+    p.fill(100,255,180); p.textAlign(p.LEFT); p.textSize(13);
+    p.textStyle(p.BOLD); p.textFont('Space Mono');
+    p.text(currencyStr+currencyStr, tickerX, ty+27);
+    p.textFont('Space Grotesk'); p.textStyle(p.NORMAL);
+
+    tickerX -= 1.2;
+    if (tickerX < -(p.textWidth(currencyStr))) tickerX = 60;
+
+    // clip mask over label area
+    p.noStroke(); p.fill(0,0,0,120);
+    p.rect(0, ty, 62, 44);
+    p.noFill(); p.stroke(255,255,255,15);
+    p.rect(0, ty, 58, 44);
+    p.noStroke(); p.fill(100,180,255,200);
+    p.rect(0, ty, 58, 44);
+    p.fill(8,12,20); p.textAlign(p.CENTER); p.textSize(8);
+    p.textStyle(p.BOLD); p.textFont('Space Mono');
+    p.text("EUR\nCAMBIO", 29, ty+16);
+    p.textFont('Space Grotesk');
+  }
+
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MyDashboards — João Pedro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    :root {
+      --bg: #06070f;
+      --card: rgba(255,255,255,0.03);
+      --border: rgba(255,255,255,0.08);
+      --accent1: #5b8ef7;
+      --accent2: #7c6fef;
+      --accent3: #ef6f9a;
+      --text: #e2e4f0;
+      --muted: rgba(255,255,255,0.35);
+    }
+    html, body { height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 2rem 1rem;
+      overflow-x: hidden;
+    }
+
+    /* ── BG GRID ── */
+    body::before {
+      content:''; position:fixed; inset:0; z-index:0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+    }
+
+    /* ── GLOW ── */
+    .glow {
+      position: fixed; border-radius: 50%; filter: blur(80px);
+      pointer-events: none; z-index: 0;
+    }
+    .glow1 { width:400px; height:400px; top:-100px; left:-100px; background: rgba(91,142,247,0.08); }
+    .glow2 { width:350px; height:350px; bottom:-80px; right:-80px; background: rgba(239,111,154,0.07); }
+
+    /* ── CONTENT ── */
+    .wrap { position:relative; z-index:1; width:100%; max-width:780px; }
+
+    /* ── HEADER ── */
+    header { text-align:center; margin-bottom:3rem; }
+    .label {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem; letter-spacing: 0.2em;
+      color: var(--accent1); text-transform: uppercase;
+      border: 1px solid rgba(91,142,247,0.3);
+      padding: 0.3rem 0.8rem; margin-bottom: 1.2rem;
+    }
+    header h1 {
+      font-size: clamp(2.2rem, 5vw, 3.2rem);
+      font-weight: 700; letter-spacing: -0.02em;
+      line-height: 1.1; margin-bottom: 0.8rem;
+    }
+    header h1 span {
+      background: linear-gradient(90deg, var(--accent1), var(--accent2), var(--accent3));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    header p {
+      color: var(--muted); font-size: 0.9rem; line-height: 1.6;
+      max-width: 480px; margin: 0 auto;
+    }
+
+    /* ── CARDS ── */
+    .cards { display:grid; grid-template-columns: 1fr 1fr; gap:1.2rem; margin-bottom:2rem; }
+    @media (max-width:600px) { .cards { grid-template-columns:1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      padding: 2rem 1.8rem; position: relative; overflow: hidden;
+      transition: border-color 0.3s, transform 0.3s;
+      text-decoration: none; color: var(--text);
+      display: flex; flex-direction: column;
+    }
+    .card:hover { border-color: rgba(255,255,255,0.18); transform: translateY(-3px); }
+
+    .card-accent {
+      position: absolute; top:0; left:0; right:0; height:3px;
+    }
+    .card:nth-child(1) .card-accent { background: linear-gradient(90deg, var(--accent1), var(--accent2)); }
+    .card:nth-child(2) .card-accent { background: linear-gradient(90deg, var(--accent2), var(--accent3)); }
+
+    .card-num {
+      font-family: 'Space Mono', monospace; font-size: 0.65rem;
+      color: var(--muted); letter-spacing: 0.15em; margin-bottom: 1.2rem;
+    }
+    .card-icon { font-size: 2.4rem; margin-bottom: 1rem; }
+    .card h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .card p { font-size: 0.82rem; color: var(--muted); line-height: 1.6; flex:1; }
+
+    .card-tags {
+      display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1.4rem;
+    }
+    .tag {
+      font-family: 'Space Mono', monospace; font-size: 0.6rem;
+      letter-spacing: 0.08em; padding: 0.25rem 0.6rem;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+
+    .card-cta {
+      margin-top: 1.6rem; font-family: 'Space Mono', monospace;
+      font-size: 0.72rem; letter-spacing: 0.1em;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .card:nth-child(1) .card-cta { color: var(--accent1); }
+    .card:nth-child(2) .card-cta { color: var(--accent3); }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align:center; font-size:0.72rem; color:var(--muted);
+      font-family: 'Space Mono', monospace; letter-spacing: 0.05em;
+    }
+    footer span { color: rgba(255,255,255,0.5); }
+  </style>
+</head>
+<body>
+<div class="glow glow1"></div>
+<div class="glow glow2"></div>
+
+<div class="wrap">
+
+  <header>
+    <div class="label">Projeto 3 · EMI · ISTEC Porto</div>
+    <h1>My<span>Dashboards</span></h1>
+    <p>Dois dashboards interativos construídos com p5.js,
+       integrando APIs públicas em tempo real.</p>
+  </header>
+
+  <div class="cards">
+
+    <!-- DASHBOARD 1 -->
+    <a class="card" href="dashboard1/index.html">
+      <div class="card-accent"></div>
+      <div class="card-num">DASHBOARD 01</div>
+      <div class="card-icon">🌍</div>
+      <h2>Europe Dashboard</h2>
+      <p>Painel informativo com meteorologia em tempo real de 5 capitais europeias e ticker de câmbios EUR em constante atualização.</p>
+      <div class="card-tags">
+        <span class="tag">OPEN-METEO</span>
+        <span class="tag">EXCHANGERATE-API</span>
+        <span class="tag">NÃO-INTERATIVO</span>
+      </div>
+      <div class="card-cta">ABRIR DASHBOARD →</div>
+    </a>
+
+    <!-- DASHBOARD 2 -->
+    <a class="card" href="dashboard2/index.html">
+      <div class="card-accent"></div>
+      <div class="card-num">DASHBOARD 02</div>
+      <div class="card-icon">🎨</div>
+      <h2>Photo Lab</h2>
+      <p>Pesquisa fotos via Unsplash API e aplica filtros em tempo real: brilho, contraste, pixelização, glitch art, duotone e mais.</p>
+      <div class="card-tags">
+        <span class="tag">UNSPLASH API</span>
+        <span class="tag">PIXELS[]</span>
+        <span class="tag">INTERATIVO</span>
+      </div>
+      <div class="card-cta">ABRIR DASHBOARD →</div>
+    </a>
+
+  </div>
+
+  <footer>
+    <span>João Pedro</span> · ISTEC Porto · Edições Multimédia Interativas · 2025–26
+  </footer>
+
+</div>
+</body>
+</html>

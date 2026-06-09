@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Photo Lab — Pexels + p5.js</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.3/p5.min.js"></script>
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    :root {
+      --bg: #07080f; --panel: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.1); --accent: #7c6fef;
+      --accent2: #ef6f9a; --text: #e8e8f0; --muted: rgba(255,255,255,0.4);
+    }
+    body {
+      background:var(--bg); color:var(--text);
+      font-family:'Space Grotesk',sans-serif;
+      min-height:100vh; display:flex; flex-direction:column;
+      align-items:center; padding:1rem 1rem 2rem;
+    }
+    .topbar {
+      width:100%; max-width:960px;
+      display:flex; align-items:center; justify-content:space-between;
+      padding:0.75rem 0; margin-bottom:1rem;
+      border-bottom:1px solid var(--border);
+    }
+    .back-btn {
+      background:none; border:1px solid var(--border);
+      color:var(--muted); font-family:'Space Mono',monospace;
+      font-size:0.7rem; letter-spacing:0.1em;
+      padding:0.4rem 0.9rem; cursor:pointer;
+      text-decoration:none; transition:all 0.2s;
+    }
+    .back-btn:hover { border-color:var(--accent); color:var(--accent); }
+    .title-bar { text-align:right; }
+    .title-bar h1 { font-size:1rem; font-weight:700; letter-spacing:0.05em; }
+    .title-bar p  { font-size:0.7rem; color:var(--muted); margin-top:2px; }
+    .search-row {
+      width:100%; max-width:960px;
+      display:flex; gap:0.5rem; margin-bottom:1rem;
+    }
+    .search-input {
+      flex:1; background:var(--panel); border:1px solid var(--border);
+      color:var(--text); font-family:'Space Grotesk',sans-serif;
+      font-size:0.9rem; padding:0.65rem 1rem; outline:none;
+      transition:border-color 0.2s;
+    }
+    .search-input:focus { border-color:var(--accent); }
+    .search-input::placeholder { color:var(--muted); }
+    .btn {
+      background:var(--accent); border:none; color:#fff;
+      font-family:'Space Mono',monospace; font-size:0.75rem;
+      letter-spacing:0.08em; padding:0.65rem 1.4rem;
+      cursor:pointer; transition:opacity 0.2s;
+    }
+    .btn:hover { opacity:0.85; }
+    .btn-random { background:rgba(255,255,255,0.07); font-size:0.7rem; }
+    .main {
+      width:100%; max-width:960px;
+      display:grid; grid-template-columns:1fr 280px; gap:1rem;
+    }
+    .canvas-wrap {
+      background:var(--panel); border:1px solid var(--border);
+      display:flex; align-items:center; justify-content:center;
+      min-height:420px; position:relative; overflow:hidden;
+    }
+    .canvas-placeholder {
+      position:absolute; text-align:center; color:var(--muted);
+      pointer-events:none; padding:2rem;
+    }
+    .canvas-placeholder .icon { font-size:3rem; margin-bottom:1rem; opacity:0.4; }
+    .canvas-placeholder p { font-size:0.85rem; line-height:1.6; }
+    #canvas-container canvas { display:block; }
+    .panel { display:flex; flex-direction:column; gap:0.75rem; }
+    .panel-block {
+      background:var(--panel); border:1px solid var(--border); padding:1rem;
+    }
+    .panel-block h3 {
+      font-size:0.65rem; letter-spacing:0.12em; color:var(--muted);
+      text-transform:uppercase; margin-bottom:0.75rem;
+      font-family:'Space Mono',monospace;
+    }
+    .slider-row { margin-bottom:0.6rem; }
+    .slider-row label {
+      display:flex; justify-content:space-between;
+      font-size:0.78rem; margin-bottom:0.3rem; color:var(--text);
+    }
+    .slider-row label span { color:var(--accent); font-family:'Space Mono',monospace; }
+    input[type=range] {
+      width:100%; height:3px; appearance:none;
+      background:var(--border); outline:none; cursor:pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      appearance:none; width:14px; height:14px;
+      background:var(--accent); border-radius:50%;
+    }
+    .filter-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.4rem; }
+    .fbtn {
+      background:rgba(255,255,255,0.05); border:1px solid var(--border);
+      color:var(--text); font-family:'Space Mono',monospace;
+      font-size:0.65rem; letter-spacing:0.06em; padding:0.5rem;
+      cursor:pointer; transition:all 0.15s; text-align:center;
+    }
+    .fbtn:hover { border-color:var(--accent); color:var(--accent); }
+    .fbtn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .status {
+      font-size:0.75rem; color:var(--muted); text-align:center;
+      padding:0.5rem; background:var(--panel); border:1px solid var(--border);
+    }
+    .status.loading { color:var(--accent); }
+    .status.error   { color:var(--accent2); }
+    .btn-save {
+      width:100%; background:rgba(255,255,255,0.05);
+      border:1px solid var(--border); color:var(--text);
+      font-family:'Space Mono',monospace; font-size:0.7rem;
+      letter-spacing:0.08em; padding:0.7rem; cursor:pointer; transition:all 0.2s;
+    }
+    .btn-save:hover { border-color:var(--accent2); color:var(--accent2); }
+    .credit { font-size:0.7rem; color:var(--muted); text-align:center; margin-top:1rem; }
+    .credit a { color:var(--accent); text-decoration:none; }
+    .chips { display:flex; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.4rem; }
+    .chip {
+      font-family:'Space Mono',monospace; font-size:0.6rem;
+      letter-spacing:0.06em; padding:0.25rem 0.6rem;
+      border:1px solid var(--border); color:var(--muted);
+      cursor:pointer; transition:all 0.15s;
+    }
+    .chip:hover { border-color:var(--accent); color:var(--accent); }
+    .photo-credit {
+      font-size:0.68rem; color:var(--muted); text-align:center;
+      padding:0.4rem; background:var(--panel); border:1px solid var(--border);
+    }
+    .photo-credit a { color:var(--accent); text-decoration:none; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <a class="back-btn" href="../index.html">← VOLTAR</a>
+  <div class="title-bar">
+    <h1>PHOTO LAB</h1>
+    <p>Pexels API · Pós-processamento p5.js</p>
+  </div>
+</div>
+
+<div class="search-row">
+  <input class="search-input" id="searchInput" type="text"
+         placeholder="Pesquisa: mountain, ocean, forest, city, sunset..."/>
+  <button class="btn" id="btnSearch">PESQUISAR</button>
+  <button class="btn btn-random" id="btnRandom">ALEATÓRIO</button>
+</div>
+
+<div class="main">
+  <div class="canvas-wrap" id="canvasWrap">
+    <div class="canvas-placeholder" id="placeholder">
+      <div class="icon">🖼️</div>
+      <p>Pesquisa uma foto para começar.<br>Depois usa os controlos para<br>aplicar filtros em tempo real.</p>
+    </div>
+    <div id="canvas-container"></div>
+  </div>
+
+  <div class="panel">
+    <div class="status" id="status">Pronto para pesquisar</div>
+
+    <div class="panel-block">
+      <h3>Tópicos rápidos</h3>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="panel-block">
+      <h3>Ajustes</h3>
+      <div class="slider-row">
+        <label>Brilho <span id="valBright">100</span>%</label>
+        <input type="range" id="sBright" min="0" max="200" value="100">
+      </div>
+      <div class="slider-row">
+        <label>Contraste <span id="valContrast">0</span></label>
+        <input type="range" id="sContrast" min="-100" max="100" value="0">
+      </div>
+      <div class="slider-row">
+        <label>Saturação <span id="valSat">100</span>%</label>
+        <input type="range" id="sSat" min="0" max="200" value="100">
+      </div>
+      <div class="slider-row">
+        <label>Pixelização <span id="valPixel">1</span>px</label>
+        <input type="range" id="sPixel" min="1" max="40" value="1">
+      </div>
+    </div>
+
+    <div class="panel-block">
+      <h3>Efeitos</h3>
+      <div class="filter-grid">
+        <button class="fbtn active" id="fNone"    onclick="setFilter('none')">NORMAL</button>
+        <button class="fbtn"        id="fGray"    onclick="setFilter('gray')">CINZA</button>
+        <button class="fbtn"        id="fInvert"  onclick="setFilter('invert')">INVERTER</button>
+        <button class="fbtn"        id="fGlitch"  onclick="setFilter('glitch')">GLITCH</button>
+        <button class="fbtn"        id="fDuotone" onclick="setFilter('duotone')">DUOTONE</button>
+        <button class="fbtn"        id="fNeon"    onclick="setFilter('neon')">NEON</button>
+      </div>
+    </div>
+
+    <div class="panel-block">
+      <h3>Overlay</h3>
+      <div class="slider-row">
+        <label>Scanlines <span id="valScan">0</span>%</label>
+        <input type="range" id="sScan" min="0" max="100" value="0">
+      </div>
+      <div class="slider-row">
+        <label>Noise <span id="valNoise">0</span>%</label>
+        <input type="range" id="sNoise" min="0" max="100" value="0">
+      </div>
+      <div class="slider-row">
+        <label>Vignette <span id="valVig">0</span>%</label>
+        <input type="range" id="sVig" min="0" max="100" value="0">
+      </div>
+    </div>
+
+    <button class="btn" style="width:100%" onclick="resetAll()">RESET FILTROS</button>
+    <button class="btn-save" id="btnSave">💾 GUARDAR IMAGEM</button>
+
+    <div class="photo-credit" id="photoCredit" style="display:none">
+      Foto por <a id="creditLink" href="#" target="_blank">—</a> no Pexels
+    </div>
+  </div>
+</div>
+
+<div class="credit">
+  Fotos por <a href="https://www.pexels.com" target="_blank">Pexels</a> ·
+  Processamento via <a href="https://p5js.org" target="_blank">p5.js</a>
+</div>
+
+<script>
+const PEXELS_KEY = "Iihn7mihmwNm6IibvOtGI6w5W1Sb3Scph2FDOI2FXOnwnDPbbDwhTW4Q";
+
+const TOPICS = ['mountain','ocean','forest','city','sunset',
+                'desert','snow','flowers','waterfall','space','abstract','animals'];
+const RANDOMS = [...TOPICS];
+
+let pInst = null;
+let loadedImg = null;
+let currentFilter = 'none';
+const sliders = { bright:100, contrast:0, sat:100, pixel:1, scan:0, noise:0, vig:0 };
+
+// ── CHIPS ────────────────────────────────────────────────
+const chipsEl = document.getElementById('chips');
+TOPICS.forEach(function(t) {
+  const c = document.createElement('button');
+  c.className = 'chip';
+  c.textContent = t;
+  c.addEventListener('click', function() {
+    document.getElementById('searchInput').value = t;
+    searchPhoto(t);
+  });
+  chipsEl.appendChild(c);
+});
+
+// ── PEXELS SEARCH ────────────────────────────────────────
+async function searchPhoto(query) {
+  setStatus('A carregar foto...', 'loading');
+  try {
+    const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=15&orientation=landscape`;
+    const res = await fetch(url, {
+      headers: { 'Authorization': PEXELS_KEY }
+    });
+    if (!res.ok) throw new Error('Pexels API error ' + res.status);
+    const data = await res.json();
+    if (!data.photos || data.photos.length === 0) {
+      setStatus('Nenhuma foto encontrada para "' + query + '"', 'error');
+      return;
+    }
+    // pick a random photo from results
+    const photo = data.photos[Math.floor(Math.random() * data.photos.length)];
+    const imgUrl = photo.src.large2x || photo.src.large || photo.src.original;
+
+    // show photographer credit
+    document.getElementById('photoCredit').style.display = 'block';
+    const link = document.getElementById('creditLink');
+    link.textContent = photo.photographer;
+    link.href = photo.photographer_url;
+
+    loadImageIntoP5(imgUrl, photo.photographer);
+  } catch(e) {
+    console.error(e);
+    setStatus('Erro: ' + e.message, 'error');
+  }
+}
+
+function loadImageIntoP5(url, label) {
+  if (!pInst) return;
+  pInst.loadImage(
+    url,
+    function(img) {
+      loadedImg = img;
+      document.getElementById('placeholder').style.display = 'none';
+      setStatus('📷 ' + label, '');
+      pInst.redraw();
+    },
+    function(err) {
+      setStatus('Erro ao carregar imagem.', 'error');
+    }
+  );
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status ' + (cls || '');
+}
+
+// ── P5 SKETCH ────────────────────────────────────────────
+pInst = new p5(function(p) {
+
+  p.setup = function() {
+    const cnv = p.createCanvas(640, 420);
+    cnv.parent('canvas-container');
+    p.pixelDensity(1);
+    p.noLoop();
+  };
+
+  p.draw = function() {
+    p.background(10, 10, 18);
+    if (!loadedImg) return;
+
+    if (sliders.pixel > 1) {
+      const tmp = p.createGraphics(
+        Math.max(1, Math.floor(p.width  / sliders.pixel)),
+        Math.max(1, Math.floor(p.height / sliders.pixel))
+      );
+      tmp.image(loadedImg, 0, 0, tmp.width, tmp.height);
+      p.noSmooth();
+      p.image(tmp, 0, 0, p.width, p.height);
+      p.smooth();
+      tmp.remove();
+    } else {
+      p.image(loadedImg, 0, 0, p.width, p.height);
+    }
+
+    applyPixelFilters(p);
+    if (sliders.scan  > 0) applyScanlines(p);
+    if (sliders.noise > 0) applyNoise(p);
+    if (sliders.vig   > 0) applyVignette(p);
+  };
+
+  function applyPixelFilters(p) {
+    p.loadPixels();
+    const bright  = sliders.bright / 100;
+    const contrast= sliders.contrast;
+    const sat     = sliders.sat / 100;
+    const cf      = (259*(contrast+255)) / (255*(259-contrast));
+    for (let i = 0; i < p.pixels.length; i += 4) {
+      let r = p.pixels[i], g = p.pixels[i+1], b = p.pixels[i+2];
+      r *= bright; g *= bright; b *= bright;
+      r = cf*(r-128)+128; g = cf*(g-128)+128; b = cf*(b-128)+128;
+      const lum = 0.299*r + 0.587*g + 0.114*b;
+      r = lum + sat*(r-lum); g = lum + sat*(g-lum); b = lum + sat*(b-lum);
+      switch(currentFilter) {
+        case 'gray':
+          r = g = b = (r+g+b)/3; break;
+        case 'invert':
+          r=255-r; g=255-g; b=255-b; break;
+        case 'glitch':
+          if (Math.random()<0.003) {
+            const shift=(Math.floor(Math.random()*60)-30)*4;
+            const j=Math.min(p.pixels.length-4,Math.max(0,i+shift));
+            r=p.pixels[j]; b=p.pixels[j+2];
+          }
+          if (Math.random()<0.001){r+=100;b-=60;}
+          break;
+        case 'duotone':
+          const d=(r+g+b)/3;
+          r=p.map(d,0,255,30,124); g=p.map(d,0,255,20,50); b=p.map(d,0,255,120,230);
+          break;
+        case 'neon':
+          const edge=Math.abs(r-g)+Math.abs(g-b)+Math.abs(b-r);
+          if(edge>40){r=0;g=255;b=p.map(edge,40,200,80,255);}
+          else{r*=0.08;g*=0.08;b*=0.08;}
+          break;
+      }
+      p.pixels[i]  =p.constrain(Math.round(r),0,255);
+      p.pixels[i+1]=p.constrain(Math.round(g),0,255);
+      p.pixels[i+2]=p.constrain(Math.round(b),0,255);
+    }
+    p.updatePixels();
+  }
+
+  function applyScanlines(p) {
+    const alpha = p.map(sliders.scan,0,100,0,180);
+    p.noStroke(); p.fill(0,alpha);
+    for (let y=0;y<p.height;y+=4) p.rect(0,y,p.width,2);
+  }
+
+  function applyNoise(p) {
+    const strength = p.map(sliders.noise,0,100,0,80);
+    p.loadPixels();
+    for (let i=0;i<p.pixels.length;i+=4) {
+      const n=Math.random()*strength*2-strength;
+      p.pixels[i]  =p.constrain(p.pixels[i]+n,  0,255);
+      p.pixels[i+1]=p.constrain(p.pixels[i+1]+n,0,255);
+      p.pixels[i+2]=p.constrain(p.pixels[i+2]+n,0,255);
+    }
+    p.updatePixels();
+  }
+
+  function applyVignette(p) {
+    const strength = p.map(sliders.vig,0,100,0,220);
+    p.noStroke();
+    for (let x=0;x<p.width;x+=2) {
+      for (let y=0;y<p.height;y+=2) {
+        const dx=(x-p.width/2)/(p.width/2);
+        const dy=(y-p.height/2)/(p.height/2);
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if (dist>0.55) {
+          p.fill(0,p.constrain(p.map(dist,0.55,1.42,0,strength),0,255));
+          p.rect(x,y,2,2);
+        }
+      }
+    }
+  }
+
+}, 'canvas-container');
+
+function triggerRedraw() { if (pInst && loadedImg) pInst.redraw(); }
+
+function setFilter(name) {
+  currentFilter = name;
+  document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+  const ids = {none:'fNone',gray:'fGray',invert:'fInvert',
+               glitch:'fGlitch',duotone:'fDuotone',neon:'fNeon'};
+  if (ids[name]) document.getElementById(ids[name]).classList.add('active');
+  triggerRedraw();
+}
+
+[['sBright','bright','valBright'],['sContrast','contrast','valContrast'],
+ ['sSat','sat','valSat'],['sPixel','pixel','valPixel'],
+ ['sScan','scan','valScan'],['sNoise','noise','valNoise'],
+ ['sVig','vig','valVig']
+].forEach(function([id,key,lbl]) {
+  document.getElementById(id).addEventListener('input', function() {
+    sliders[key]=parseFloat(this.value);
+    document.getElementById(lbl).textContent=this.value;
+    triggerRedraw();
+  });
+});
+
+function resetAll() {
+  const defs={sBright:100,sContrast:0,sSat:100,sPixel:1,sScan:0,sNoise:0,sVig:0};
+  const keys={sBright:'bright',sContrast:'contrast',sSat:'sat',
+              sPixel:'pixel',sScan:'scan',sNoise:'noise',sVig:'vig'};
+  const lbls={sBright:'valBright',sContrast:'valContrast',sSat:'valSat',
+              sPixel:'valPixel',sScan:'valScan',sNoise:'valNoise',sVig:'valVig'};
+  for (const [id,val] of Object.entries(defs)) {
+    document.getElementById(id).value=val;
+    sliders[keys[id]]=val;
+    document.getElementById(lbls[id]).textContent=val;
+  }
+  setFilter('none');
+  triggerRedraw();
+}
+
+document.getElementById('btnSearch').addEventListener('click', function() {
+  const q=document.getElementById('searchInput').value.trim();
+  if(q) searchPhoto(q);
+});
+document.getElementById('searchInput').addEventListener('keydown', function(e) {
+  if(e.key==='Enter'){const q=this.value.trim();if(q)searchPhoto(q);}
+});
+document.getElementById('btnRandom').addEventListener('click', function() {
+  const q=RANDOMS[Math.floor(Math.random()*RANDOMS.length)];
+  document.getElementById('searchInput').value=q;
+  searchPhoto(q);
+});
+document.getElementById('btnSave').addEventListener('click', function() {
+  if(pInst&&loadedImg) pInst.saveCanvas('photolab','png');
+});
+
+window.addEventListener('load', function() {
+  setTimeout(function() { searchPhoto('mountain'); }, 300);
+});
+</script>
+</body>
+</html>
